@@ -32,6 +32,8 @@
     --warn-wash: #fae7e3;
     --amber: #9e5c00;
     --amber-wash: #faefd9;
+    --soon: #2f5f8f;
+    --soon-wash: #e3edf7;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -51,6 +53,8 @@
       --warn-wash: #3b1e1a;
       --amber: #f1a944;
       --amber-wash: #392a13;
+      --soon: #9cc3ea;
+      --soon-wash: #1a2633;
     }
   }
   * { box-sizing: border-box; }
@@ -77,9 +81,15 @@
   .dates { margin: 2px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 13.5px; color: var(--muted); }
   .due.behind { color: var(--warn); font-weight: 600; }
   .due.today { color: var(--amber); font-weight: 600; }
+  .due.soon { color: var(--soon); font-weight: 600; }
   .pill { font-size: 12px; font-weight: 600; line-height: 1.5; padding: 0 8px; border-radius: 999px; }
   .pill.behind { color: var(--warn); background: var(--warn-wash); }
   .pill.today { color: var(--amber); background: var(--amber-wash); }
+  .pill.soon { color: var(--soon); background: var(--soon-wash); }
+  /* A colored edge on cards that need attention: behind, due today, due this week */
+  .ep.behind { box-shadow: inset 4px 0 0 var(--warn); }
+  .ep.today { box-shadow: inset 4px 0 0 var(--amber); }
+  .ep.soon { box-shadow: inset 4px 0 0 var(--soon); }
 
   /* Just released: a festive card for the release day and the day after */
   .ep.party { border-color: var(--accent); background: linear-gradient(135deg, var(--accent-wash), var(--card) 60%); }
@@ -152,6 +162,7 @@
     </p>
     <p>Main bar: Recorded, Pre-Edit, Content edit, Team review, Production pass, Release candidate, Scheduled, Released.</p>
     <p>Vignette bar: Drafted, Recorded, Edited and produced. Copy chips fill in as each piece is done.</p>
+    <p>A colored edge marks episodes that need attention: red if behind, amber if due today, blue if due in the next six days.</p>
     <p>An episode counts as out once it's marked Released, or once it's Scheduled and its release date arrives. It stays here, with a 🎉, on its release day and the day after.</p>
     <p><a href="widget.html">Add a BeQuest widget to your iPhone</a></p>
   </footer>
@@ -365,12 +376,18 @@
     return track;
   }
 
+  // Whole days from one calendar day to another.
+  const daysFrom = (a, b) => Math.round((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / 864e5);
+
   function card(e, today) {
-    let alert = "";
+    // Until an episode is scheduled: behind once its due date has passed,
+    // "due today" on the day, and "soon" when it's due in the next 6 days.
+    let alert = "", inDays = 0;
     if (e.due && !e.scheduled && !e.released) {
-      if (today.key > e.due.key) alert = "behind";
-      else if (today.key === e.due.key) alert = "today";
+      inDays = daysFrom(today, e.due);
+      alert = inDays < 0 ? "behind" : inDays === 0 ? "today" : inDays <= 6 ? "soon" : "";
     }
+    const PILL = { behind: "Behind", today: "Due today", soon: inDays === 1 ? "Due tomorrow" : `Due in ${inDays} days` };
     const shown = (day, text) => (day ? fmtDay(day) : text && !text.startsWith("#") ? text : "");
 
     const h2 = el("h2", {}, e.numText ? "Ep " + e.numText : "Episode");
@@ -391,14 +408,14 @@
       dates.append(el("span", { textContent: rel ? "Releases " + rel : "No release date yet" }));
       const due = shown(e.due, e.dueText);
       if (due) dates.append(el("span", { className: "due" + (alert ? " " + alert : ""), textContent: "Due " + due }));
-      if (alert) dates.append(el("span", { className: "pill " + alert, textContent: alert === "behind" ? "Behind" : "Due today" }));
+      if (alert) dates.append(el("span", { className: "pill " + alert, textContent: PILL[alert] }));
     }
 
     const chips = el("ul", { className: "chips", "aria-label": "Copy" });
     e.copy.forEach(c => chips.append(el("li", { className: "chip " + c.st, title: `${c.name}: ${SAID[c.st]}` },
       c.name, el("span", { className: "sr", textContent: ` (${SAID[c.st]})` }))));
 
-    return el("article", { className: "ep" + (e.party ? " party" : "") },
+    return el("article", { className: "ep" + (e.party ? " party" : alert ? " " + alert : "") },
       el("div", { className: "head" }, h2, dates),
       stageBar(e.main, { label: "Episode stages", who: e.who, named: e.named }),
       el("div", { className: "row vig" },

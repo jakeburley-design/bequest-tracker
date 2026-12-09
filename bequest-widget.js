@@ -21,6 +21,7 @@ const TIME_ZONE = "America/New_York";
 // ---- Reading the sheet: the same rules as the tracker page -------------------
 const STAGES = ["Recorded", "Pre-Edit", "Content edit", "Team review",
   "Production pass", "Release candidate", "Scheduled", "Released"];
+const VIGNETTE = ["Vignette: drafted", "Vignette: recorded", "Vignette: edited and produced"];
 
 const norm = s => String(s == null ? "" : s).trim().replace(/\s+/g, " ").toLowerCase();
 // A cell is "done", "in progress", or anything else = not started.
@@ -105,6 +106,7 @@ function readEpisodes(text) {
       who: get("Who has it"),
       named: norm(get("In progress")),
       stages,
+      vig: VIGNETTE.map(name => ({ name, st: state(get(name)) })),
       scheduled: isDone("Scheduled"),
       released: isDone("Released"),
     };
@@ -131,10 +133,13 @@ function whereAt(e) {
   return { at, kind: "next", stage: s[at].name, label: "Up next: " + s[at].name };
 }
 
-// "behind" or "today" once the due date comes, until the episode is scheduled.
+// Until an episode is scheduled: "behind" once its due date has passed,
+// "today" on the day, and "soon" when it's due in the next 6 days.
+const daysFrom = (a, b) => Math.round((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / 864e5);
 function alertOf(e, today) {
   if (!e.due || e.scheduled || e.released) return "";
-  return today.key > e.due.key ? "behind" : today.key === e.due.key ? "today" : "";
+  const n = daysFrom(today, e.due);
+  return n < 0 ? "behind" : n === 0 ? "today" : n <= 6 ? "soon" : "";
 }
 
 // Out once the Released box is done, or once it's Scheduled and its release
@@ -182,6 +187,7 @@ const C = {
   accent: dyn("#0b6e5f", "#66d8c1"),
   warn: dyn("#bf3626", "#ff7b6b"),
   amber: dyn("#9e5c00", "#f1a944"),
+  soon: dyn("#2f5f8f", "#9cc3ea"),
 };
 // The stage bar is a drawn picture, which can't switch between light and dark
 // mode, so it uses middle tones that read on both.
@@ -222,29 +228,41 @@ function addCentered(stack, str, opts) {
   row.addSpacer();
 }
 
-// The eight stages as segments: done, in progress, the one up next (outlined), not started.
+// One picture: the eight stages as full-height segments (done, in progress,
+// the one up next outlined, not started), then, after a gap, the three
+// vignette steps as shorter segments drawn the same way.
+function segmentsAt(list) {
+  const busy = list.findIndex(x => x.st === "progress");
+  return busy >= 0 ? { kind: "progress", at: busy } : { kind: "next", at: list.findIndex(x => x.st === "todo") };
+}
 function addBar(stack, e, where, width, height) {
-  const n = e.stages.length, gap = 2, r = Math.min(2, height / 2);
-  const w = (width - gap * (n - 1)) / n;
+  const gap = 2, groupGap = Math.max(6, Math.round(width * 0.035));
+  const vigW = Math.round(width * 0.2), mainW = width - vigW - groupGap;
+  const vigH = Math.max(2, Math.round(height * 0.6));
   const dc = new DrawContext();
   dc.size = new Size(width, height);
   dc.opaque = false;
   dc.respectScreenScale = true;
-  e.stages.forEach((s, i) => {
-    const x = i * (w + gap), path = new Path();
-    if (where.kind === "next" && i === where.at) {
-      path.addRoundedRect(new Rect(x + 0.5, 0.5, w - 1, height - 1), r, r);
-      dc.addPath(path);
-      dc.setStrokeColor(BAR.next);
-      dc.setLineWidth(1);
-      dc.strokePath();
-    } else {
-      path.addRoundedRect(new Rect(x, 0, w, height), r, r);
-      dc.addPath(path);
-      dc.setFillColor(BAR[s.st]);
-      dc.fillPath();
-    }
-  });
+  const draw = (list, mark, x0, w0, y, h) => {
+    const n = list.length, w = (w0 - gap * (n - 1)) / n, r = Math.min(2, h / 2);
+    list.forEach((s, i) => {
+      const x = x0 + i * (w + gap), path = new Path();
+      if (mark.kind === "next" && i === mark.at) {
+        path.addRoundedRect(new Rect(x + 0.5, y + 0.5, w - 1, h - 1), r, r);
+        dc.addPath(path);
+        dc.setStrokeColor(BAR.next);
+        dc.setLineWidth(1);
+        dc.strokePath();
+      } else {
+        path.addRoundedRect(new Rect(x, y, w, h), r, r);
+        dc.addPath(path);
+        dc.setFillColor(BAR[s.st]);
+        dc.fillPath();
+      }
+    });
+  };
+  draw(e.stages, where, 0, mainW, 0, height);
+  draw(e.vig, segmentsAt(e.vig), mainW + groupGap, vigW, (height - vigH) / 2, vigH);
   const img = stack.addImage(dc.getImage());
   img.resizable = true;
   img.applyFittingContentMode();
@@ -254,6 +272,10 @@ function dueLine(e, today, long) {
   const day = d => (long ? longDay(d) : shortDay(d));
   const alert = alertOf(e, today);
   if (alert === "today") return { str: "Due today", color: C.amber, weight: "semibold" };
+  if (alert === "soon") {
+    const n = daysFrom(today, e.due);
+    return { str: n === 1 ? "Due tomorrow" : (long ? "Due in " + n + " days" : "In " + n + " days"), color: C.soon, weight: "semibold" };
+  }
   if (alert === "behind") return { str: (long ? "Behind · due " : "Behind · ") + shortDay(e.due), color: C.warn, weight: "semibold" };
   if (e.due) return { str: "Due " + day(e.due), color: C.muted };
   if (e.rel) return { str: (long ? "Releases " : "Out ") + day(e.rel), color: C.muted };
@@ -316,7 +338,7 @@ function smallLayout(col, data, work, nextOut, party, today) {
     color: where.kind === "progress" ? C.accent : C.muted,
   });
   col.addSpacer(5);
-  addBar(col, e, where, 120, 6);
+  addBar(col, e, where, 120, 7);
   if (due.str) {
     col.addSpacer(5);
     addLine(col, due.str, { size: 12, weight: due.weight, color: due.color, shrink: 0.7 });
@@ -364,7 +386,7 @@ function listLayout(col, data, work, ready, party, today, max) {
     row.addSpacer();
     if (due.str) addText(row, due.str, { size: 12, weight: due.weight, color: due.color });
     col.addSpacer(4);
-    addBar(col, e, where, 290, roomy ? 6 : 5);
+    addBar(col, e, where, 290, roomy ? 7 : 6);
   });
   const more = work.length - max;
   if (more > 0 && roomy) {
