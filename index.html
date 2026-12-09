@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3f4f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
+<title>BeQuest production</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='10' width='9' height='12' rx='2' fill='%232f4a63'/%3E%3Crect x='11.5' y='10' width='9' height='12' rx='2' fill='%230f8a76'/%3E%3Crect x='22' y='10' width='9' height='12' rx='2' fill='%23c8cac3'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f3f4f1;
+    --card: #ffffff;
+    --ink: #1c2026;
+    --muted: #5b636d;
+    --line: #e0e1dc;
+    --track: #e5e6e1;
+    --done: #4a6a8a;
+    --on-done: #ffffff;
+    --accent: #0f8a76;
+    --accent-2: #6fcbb9;
+    --accent-ink: #0b6e5f;
+    --accent-wash: #e2f3ef;
+    --warn: #bf3626;
+    --warn-wash: #fae7e3;
+    --amber: #9e5c00;
+    --amber-wash: #faefd9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121417;
+      --card: #1b1f24;
+      --ink: #e8e6e2;
+      --muted: #9ba4ae;
+      --line: #2b3037;
+      --track: #2d323a;
+      --done: #8eaac8;
+      --on-done: #0f151c;
+      --accent: #39c1a8;
+      --accent-2: #1e7a6a;
+      --accent-ink: #66d8c1;
+      --accent-wash: #14302b;
+      --warn: #ff7b6b;
+      --warn-wash: #3b1e1a;
+      --amber: #f1a944;
+      --amber-wash: #392a13;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  .page { max-width: 720px; margin: 0 auto; padding: 24px 16px 40px; }
+  h1 { margin: 0; font-size: 24px; line-height: 1.15; letter-spacing: -0.01em; }
+  .asof { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+  .warn-note { margin: 8px 0 0; font-size: 13px; color: var(--amber); }
+  #list { display: grid; gap: 12px; margin-top: 18px; }
+
+  /* One card per episode */
+  .ep { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .head h2 { margin: 0; font-size: 17px; line-height: 1.3; }
+  .head .title { font-weight: 500; margin-left: 3px; }
+  .dates { margin: 2px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 13.5px; color: var(--muted); }
+  .due.behind { color: var(--warn); font-weight: 600; }
+  .due.today { color: var(--amber); font-weight: 600; }
+  .pill { font-size: 12px; font-weight: 600; line-height: 1.5; padding: 0 8px; border-radius: 999px; }
+  .pill.behind { color: var(--warn); background: var(--warn-wash); }
+  .pill.today { color: var(--amber); background: var(--amber-wash); }
+
+  /* Stage bars: done = solid, in progress = striped accent, up next = dashed */
+  .track.main { margin-top: 12px; }
+  .bar { display: flex; gap: 2px; }
+  .seg { flex: 1 1 0; height: 18px; border-radius: 3px; background: var(--track); }
+  .thin .seg { height: 8px; border-radius: 2px; }
+  .seg.done, .sw.done { background: var(--done); }
+  .seg.progress, .sw.progress { background: repeating-linear-gradient(-45deg, var(--accent) 0 5px, var(--accent-2) 5px 10px); }
+  .seg.next, .sw.next { background: transparent; border: 1.5px dashed var(--muted); }
+  /* The label hangs from the segment it names, like a flag */
+  .flag { font-size: 13px; line-height: 1.3; }
+  .flag > span { display: inline-block; padding: 5px 0 0 7px; border-left: 2px solid currentColor; }
+  .flag.end { text-align: right; }
+  .flag.end > span { padding: 5px 7px 0 0; border-left: 0; border-right: 2px solid currentColor; }
+  .flag.progress { color: var(--accent-ink); font-weight: 600; }
+  .flag.next { color: var(--muted); }
+
+  /* Vignette and copy rows: small label on the left */
+  .row { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); column-gap: 10px; margin-top: 12px; }
+  .lbl { font-size: 12.5px; line-height: 16px; color: var(--muted); }
+  .vig .track { padding-top: 4px; }
+  .copy .lbl { padding-top: 3px; }
+  .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip { font-size: 12.5px; line-height: 1; padding: 4px 8px 5px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); white-space: nowrap; }
+  .chip.done { background: var(--done); border-color: var(--done); color: var(--on-done); }
+  .chip.progress { background: var(--accent-wash); border-color: var(--accent); color: var(--accent-ink); }
+  .notes { margin: 12px 0 0; font-size: 13.5px; color: var(--muted); white-space: pre-line; }
+
+  .msg { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .msg.error { border-color: var(--warn); }
+  .msg.error strong { color: var(--warn); }
+
+  footer { margin-top: 24px; font-size: 12.5px; color: var(--muted); }
+  footer p { margin: 6px 0 0; }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .sw { display: inline-block; width: 18px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+  @media (min-width: 600px) {
+    .page { padding-top: 32px; }
+    h1 { font-size: 26px; }
+    .ep { padding: 16px 18px; }
+    .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; }
+    .dates { margin: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>BeQuest production</h1>
+    <p class="asof" id="asof">Loading the tracker…</p>
+    <p class="warn-note" id="note" hidden></p>
+  </header>
+  <main id="list"></main>
+  <footer>
+    <p class="key">
+      <span><i class="sw done"></i>Done</span>
+      <span><i class="sw progress"></i>In progress</span>
+      <span><i class="sw next"></i>Up next</span>
+    </p>
+    <p>Main bar: Recorded, Pre-Edit, Content edit, Team review, Production pass, Release candidate, Scheduled, Released.</p>
+    <p>Vignette bar: Drafted, Recorded, Edited and produced. Copy chips fill in as each piece is done.</p>
+  </footer>
+</div>
+<noscript><p class="page">This page needs JavaScript to read the tracker sheet.</p></noscript>
+<script>
+(() => {
+  "use strict";
+
+  // ---- Settings ---------------------------------------------------------
+  // The page reads the Episodes tab of the "BeQuest production tracker" sheet
+  // as CSV. This is the sheet's own CSV link (gid=0 is the Episodes tab). It
+  // works while the sheet is shared as "Anyone with the link: Viewer" and
+  // shows edits on the next reload. To read a "File > Share > Publish to web"
+  // CSV link instead, paste that link here.
+  const SHEET_CSV_URL =
+    "https://docs.google.com/spreadsheets/d/1_s1-M3i85VSIbM8orCcGO_fRYvukVhbsgags8PAWxt4/export?format=csv&gid=0";
+
+  // "Behind" and "due today" compare against today's date in this time zone.
+  const TIME_ZONE = "America/New_York";
+
+  // Two optional URL parameters, for checking the page:
+  //   ?today=2026-12-23   draw the page as if it were that date
+  //   ?data=<csv link>    read a different CSV
+  const params = new URLSearchParams(location.search);
+
+  // ---- Columns, read by header name (case and spacing don't matter) ----
+  const STAGES = ["Recorded", "Pre-Edit", "Content edit", "Team review",
+    "Production pass", "Release candidate", "Scheduled", "Released"]
+    .map(name => ({ col: name, name }));
+  const VIGNETTE = [
+    ["Vignette: drafted", "Drafted"],
+    ["Vignette: recorded", "Recorded"],
+    ["Vignette: edited and produced", "Edited and produced"],
+  ].map(([col, name]) => ({ col, name }));
+  const COPY = [
+    ["Copy: title", "Title"],
+    ["Copy: description", "Description"],
+    ["Copy: promo line", "Promo line"],
+    ["Copy: outro script", "Outro script"],
+    ["Copy: outro recorded", "Outro recorded"],
+  ].map(([col, name]) => ({ col, name }));
+  const SAID = { done: "done", progress: "in progress", todo: "not started" };
+
+  const norm = s => String(s == null ? "" : s).trim().replace(/\s+/g, " ").toLowerCase();
+  // A cell is "done", "in progress", or anything else = not started.
+  const state = v => {
+    const s = norm(v);
+    return s === "done" ? "done" : s === "in progress" ? "progress" : "todo";
+  };
+
+  // ---- Dates: plain calendar days, so no time zone can shift them ------
+  const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function makeDay(y, m, d) {
+    const t = new Date(Date.UTC(y, m - 1, d));
+    if (!y || t.getUTCMonth() !== m - 1 || t.getUTCDate() !== d) return null;
+    return { y, m, d, key: y * 10000 + m * 100 + d, dow: t.getUTCDay() };
+  }
+  function parseDay(s) {
+    s = String(s || "").trim();
+    let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+    if (m) return makeDay(+m[1], +m[2], +m[3]);
+    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (m) return makeDay(+m[3], +m[1], +m[2]);
+    return null;
+  }
+  const fmtDay = d => `${DOW[d.dow]} ${MON[d.m - 1]} ${d.d}`;
+  function todayIn(tz) {
+    try {
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: tz, year: "numeric", month: "numeric", day: "numeric",
+      }).formatToParts(new Date());
+      const n = type => Number(parts.find(p => p.type === type).value);
+      return makeDay(n("year"), n("month"), n("day"));
+    } catch (err) {
+      const t = new Date();
+      return makeDay(t.getFullYear(), t.getMonth() + 1, t.getDate());
+    }
+  }
+
+  // ---- CSV: quoted fields may hold commas, quotes and line breaks ------
+  function parseCSV(text) {
+    const rows = [];
+    let row = [], field = "", quoted = false;
+    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { field += '"'; i++; } else quoted = false;
+        } else field += c;
+      } else if (c === '"' && field === "") quoted = true;
+      else if (c === ",") { row.push(field); field = ""; }
+      else if (c === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+      else if (c !== "\r") field += c;
+    }
+    if (field !== "" || row.length) { row.push(field); rows.push(row); }
+    return rows;
+  }
+
+  function readEpisodes(rows) {
+    const at = new Map();
+    (rows[0] || []).map(norm).forEach((h, i) => { if (h && !at.has(h)) at.set(h, i); });
+    if (!at.has("episode")) {
+      throw new Error('The data has no "Episode" column. Check that the link points at the Episodes tab.');
+    }
+    const missing = [...STAGES, ...VIGNETTE, ...COPY].map(s => s.col).filter(col => !at.has(norm(col)));
+    const episodes = rows.slice(1).map(row => {
+      const get = col => {
+        const i = at.get(norm(col));
+        return i === undefined || row[i] == null ? "" : String(row[i]).trim();
+      };
+      return toEpisode(get);
+    }).filter(Boolean);
+    return { episodes, missing };
+  }
+
+  function toEpisode(get) {
+    const numText = get("Episode"), title = get("Title");
+    if (!numText && !title) return null;
+    const pick = list => list.map(s => ({ name: s.name, st: state(get(s.col)) }));
+    const main = pick(STAGES);
+    const isDone = name => main.find(s => s.name === name).st === "done";
+    return {
+      numText, title,
+      num: parseFloat(numText),
+      rel: parseDay(get("Release date")), relText: get("Release date"),
+      due: parseDay(get("Due date")), dueText: get("Due date"),
+      who: get("Who has it"),
+      named: norm(get("In progress")),
+      notes: get("Notes"),
+      main, vig: pick(VIGNETTE), copy: pick(COPY),
+      scheduled: isDone("Scheduled"),
+      released: isDone("Released"),
+    };
+  }
+
+  // Every episode not yet released, plus the latest released one, soonest first.
+  function choose(episodes) {
+    const relKey = e => (e.rel ? e.rel.key : null);
+    const numKey = e => (isNaN(e.num) ? Infinity : e.num);
+    const upcoming = episodes.filter(e => !e.released);
+    const latest = episodes.filter(e => e.released).sort((a, b) =>
+      ((relKey(b) ?? -1) - (relKey(a) ?? -1)) || (numKey(b) - numKey(a)))[0];
+    const shown = latest ? upcoming.concat(latest) : upcoming;
+    return shown.sort((a, b) =>
+      ((relKey(a) ?? Infinity) - (relKey(b) ?? Infinity)) || (numKey(a) - numKey(b)));
+  }
+
+  // ---- Drawing (all sheet text goes in as text, never as markup) -------
+  function el(tag, props, ...kids) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (k === "className" || k === "textContent" || k === "title") node[k] = v;
+      else node.setAttribute(k, v);
+    }
+    for (const kid of kids) if (kid != null && kid !== "") node.append(kid);
+    return node;
+  }
+
+  function stageBar(items, opts) {
+    const n = items.length;
+    const inProgress = items.map((it, i) => (it.st === "progress" ? i : -1)).filter(i => i >= 0);
+    let at = -1, text = "", kind = "";
+    if (inProgress.length) {
+      // If several stages are in progress, label the one the sheet's "In progress" column names.
+      const named = inProgress.find(i => opts.named && norm(items[i].name) === opts.named);
+      at = named ?? inProgress[0];
+      text = items[at].name + (opts.who ? " · " + opts.who : "");
+      kind = "progress";
+    } else {
+      at = items.findIndex(it => it.st === "todo");
+      if (at >= 0) { text = "Up next: " + items[at].name; kind = "next"; }
+    }
+    const done = items.filter(it => it.st === "done").length;
+    const bar = el("div", {
+      className: "bar",
+      role: "img",
+      "aria-label": `${opts.label}: ${done} of ${n} done${text ? ". " + text : ""}`,
+    });
+    items.forEach((it, i) => bar.append(el("span", {
+      className: `seg ${it.st}${kind === "next" && i === at ? " next" : ""}`,
+      title: `${it.name}: ${SAID[it.st]}`,
+    })));
+    const track = el("div", { className: `track ${opts.thin ? "thin" : "main"}` }, bar);
+    if (kind) {
+      const flag = el("div", { className: `flag ${kind}`, "aria-hidden": "true" }, el("span", { textContent: text }));
+      // Hang the label from the segment's near edge so it stays inside the bar's width.
+      if (at < n / 2) flag.style.paddingLeft = (at / n) * 100 + "%";
+      else { flag.classList.add("end"); flag.style.paddingRight = ((n - 1 - at) / n) * 100 + "%"; }
+      track.append(flag);
+    }
+    return track;
+  }
+
+  function card(e, today) {
+    let alert = "";
+    if (e.due && !e.scheduled && !e.released) {
+      if (today.key > e.due.key) alert = "behind";
+      else if (today.key === e.due.key) alert = "today";
+    }
+    const shown = (day, text) => (day ? fmtDay(day) : text && !text.startsWith("#") ? text : "");
+
+    const h2 = el("h2", {}, e.numText ? "Ep " + e.numText : "Episode");
+    if (e.title) h2.append(" ", el("span", { className: "title", textContent: e.title }));
+
+    const dates = el("p", { className: "dates" });
+    const rel = shown(e.rel, e.relText);
+    if (e.released) {
+      dates.append(el("span", { textContent: rel ? "Released " + rel : "Released" }));
+    } else {
+      dates.append(el("span", { textContent: rel ? "Releases " + rel : "No release date yet" }));
+      const due = shown(e.due, e.dueText);
+      if (due) dates.append(el("span", { className: "due" + (alert ? " " + alert : ""), textContent: "Due " + due }));
+      if (alert) dates.append(el("span", { className: "pill " + alert, textContent: alert === "behind" ? "Behind" : "Due today" }));
+    }
+
+    const chips = el("ul", { className: "chips", "aria-label": "Copy" });
+    e.copy.forEach(c => chips.append(el("li", { className: "chip " + c.st, title: `${c.name}: ${SAID[c.st]}` },
+      c.name, el("span", { className: "sr", textContent: ` (${SAID[c.st]})` }))));
+
+    return el("article", { className: "ep" },
+      el("div", { className: "head" }, h2, dates),
+      stageBar(e.main, { label: "Episode stages", who: e.who, named: e.named }),
+      el("div", { className: "row vig" },
+        el("span", { className: "lbl", textContent: "Vignette" }),
+        stageBar(e.vig, { thin: true, label: "Vignette" })),
+      el("div", { className: "row copy" },
+        el("span", { className: "lbl", textContent: "Copy" }), chips),
+      e.notes ? el("p", { className: "notes", textContent: e.notes }) : null);
+  }
+
+  // ---- Load ------------------------------------------------------------
+  async function fetchCSV(src) {
+    const url = new URL(src, location.href);
+    // Ask for a fresh copy every time, past any cache.
+    if (url.protocol === "http:" || url.protocol === "https:") url.searchParams.set("_", String(Date.now()));
+    let res;
+    try {
+      res = await fetch(url.href, { cache: "no-store" });
+    } catch (err) {
+      // Google only shares the sheet's data with pages that have a web address.
+      throw new Error(!/^https?:$/.test(location.protocol)
+        ? "Google only shares the sheet's data with pages opened from a web address, not from a file on this computer. Open the page from its web link."
+        : "The sheet couldn't be reached. Check the connection, then reload.");
+    }
+    if (!res.ok) throw new Error(`The sheet answered with an error (HTTP ${res.status}).`);
+    const text = await res.text();
+    if (/^\s*</.test(text)) {
+      throw new Error("The sheet link sent back a web page instead of data. The sheet may no longer be shared for viewing.");
+    }
+    return text;
+  }
+
+  const asof = document.getElementById("asof");
+  const note = document.getElementById("note");
+  const list = document.getElementById("list");
+
+  async function start() {
+    const forced = parseDay(params.get("today"));
+    const today = forced || todayIn(TIME_ZONE);
+    try {
+      const { episodes, missing } = readEpisodes(parseCSV(await fetchCSV(params.get("data") || SHEET_CSV_URL)));
+      const shown = choose(episodes);
+      list.textContent = "";
+      list.append(...(shown.length
+        ? shown.map(e => card(e, today))
+        : [el("p", { className: "msg", textContent: "No episodes in the sheet yet." })]));
+      asof.textContent = "Data from the sheet as of " + new Date().toLocaleString([], {
+        weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+      }) + (forced ? ` · drawn as if today were ${fmtDay(forced)}` : "");
+      if (missing.length) {
+        note.hidden = false;
+        note.textContent = "Not found in the sheet, so shown as not started: " + missing.join(", ") + ".";
+      }
+    } catch (err) {
+      asof.textContent = "Not loaded.";
+      list.textContent = "";
+      list.append(el("p", { className: "msg error", role: "alert" },
+        el("strong", { textContent: "Couldn't load the tracker. " }), err.message));
+    }
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>
