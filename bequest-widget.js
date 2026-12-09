@@ -1,7 +1,7 @@
 // BeQuest production widget for Scriptable (scriptable.app)
 //
 // Shows the BeQuest episodes still in production, read live from the tracker
-// sheet. It only reads the sheet and never changes it. Tap the widget to open
+// sheet, and a 🎉 for an episode released in the last 48 hours. It only reads the sheet and never changes it. Tap the widget to open
 // the full tracker.
 //
 // Sizes: small, medium and large on the Home Screen; rectangular, inline and
@@ -136,6 +136,17 @@ function alertOf(e, today) {
   if (!e.due || e.scheduled || e.released) return "";
   return today.key > e.due.key ? "behind" : today.key === e.due.key ? "today" : "";
 }
+
+// Out once the Released box is done, or once it's Scheduled and its release
+// date has come. Celebrated for 48 hours from the start of the release day
+// (Eastern time): the release day and the day after.
+function dayAfter(d) {
+  const t = new Date(Date.UTC(d.y, d.m - 1, d.d + 1));
+  return makeDay(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+}
+const isOut = (e, today) => e.released || (e.scheduled && !!e.rel && today.key >= e.rel.key);
+const justOut = (e, today) => isOut(e, today) && !!e.rel && today.key <= dayAfter(e.rel).key;
+const partyLine = e => "🎉 " + e.name + " is out!";
 
 // Read the sheet. If it can't be reached, use the last copy this widget read.
 async function loadSheet() {
@@ -272,14 +283,24 @@ function addCaughtUp(col, nextOut, small) {
 }
 
 // Small: the next episode due, large.
-function smallLayout(col, data, work, nextOut, today) {
+function smallLayout(col, data, work, nextOut, party, today) {
   const top = col.addStack();
   top.centerAlignContent();
-  addText(top, "BEQUEST", { size: 11, weight: "semibold", color: C.muted });
+  const e = work[0];
+  if (party && e) addText(top, "🎉 " + party.name.toUpperCase() + " OUT", { size: 11, weight: "bold", color: C.accent, shrink: 0.7 });
+  else addText(top, "BEQUEST", { size: 11, weight: "semibold", color: C.muted });
+  top.addSpacer(4);
   top.addSpacer();
   addStamp(top, data, false);
   col.addSpacer(6);
-  const e = work[0];
+  if (!e && party) {
+    addLine(col, "🎉", { size: 26 });
+    addLine(col, party.name + " is out!", { size: 19, weight: "bold", color: C.accent, shrink: 0.7 });
+    if (party.title) addLine(col, party.title, { size: 13, weight: "medium", color: C.muted });
+    col.addSpacer();
+    if (party.rel) addLine(col, "Released " + longDay(party.rel), { size: 12, color: C.muted, shrink: 0.7 });
+    return;
+  }
   if (!e) {
     addCaughtUp(col, nextOut, true);
     col.addSpacer();
@@ -303,7 +324,7 @@ function smallLayout(col, data, work, nextOut, today) {
 }
 
 // Medium and large: a row and a bar per episode, soonest first.
-function listLayout(col, data, work, ready, today, max) {
+function listLayout(col, data, work, ready, party, today, max) {
   const roomy = max > 3;
   const top = col.addStack();
   top.centerAlignContent();
@@ -312,6 +333,16 @@ function listLayout(col, data, work, ready, today, max) {
   top.addSpacer();
   addStamp(top, data, true);
   col.addSpacer(roomy ? 12 : 8);
+  if (party) {
+    const row = col.addStack();
+    row.centerAlignContent();
+    addText(row, partyLine(party), { size: work.length ? 14 : 17, weight: "bold", color: C.accent, shrink: 0.8 });
+    row.addSpacer(8);
+    row.addSpacer();
+    if (party.rel) addText(row, "Released " + shortDay(party.rel), { size: 12, color: C.muted });
+    col.addSpacer(roomy ? 14 : 8);
+    if (!roomy && work.length) max = 2;  // make room on the medium size
+  }
   if (!work.length) {
     addCaughtUp(col, ready[0], false);
     col.addSpacer();
@@ -362,8 +393,17 @@ function listLayout(col, data, work, ready, today, max) {
 }
 
 // Lock Screen, rectangular: the next episode due in two lines.
-function rectangularLayout(col, work, nextOut, today) {
+function rectangularLayout(col, work, nextOut, party, today) {
   const e = work[0];
+  if (party) {
+    addLine(col, partyLine(party), { size: 14, weight: "semibold", shrink: 0.75 });
+    if (e) {
+      const where = whereAt(e), due = dueLine(e, today, false);
+      addLine(col, e.name + (due.str ? " · " + due.str : ""), { size: 13, shrink: 0.75 });
+      addLine(col, where.label, { size: 13, shrink: 0.75 });
+    } else addLine(col, party.title || "Released " + (party.rel ? shortDay(party.rel) : ""), { size: 13 });
+    return;
+  }
   if (!e) {
     addLine(col, "BeQuest", { size: 14, weight: "semibold" });
     addLine(col, "All caught up", { size: 13 });
@@ -376,10 +416,14 @@ function rectangularLayout(col, work, nextOut, today) {
 }
 
 // Lock Screen, circular: the episode number and how many stages are done.
-function circularLayout(col, work) {
+function circularLayout(col, work, party) {
   const e = work[0];
   col.addSpacer();
-  if (e) {
+  if (party) {
+    addCentered(col, "🎉", { size: 14 });
+    addCentered(col, party.num || "?", { size: 18, weight: "bold", shrink: 0.6 });
+    addCentered(col, "OUT", { size: 9, weight: "semibold" });
+  } else if (e) {
     addCentered(col, "EP", { size: 10, weight: "semibold" });
     addCentered(col, e.num || "?", { size: 20, weight: "bold", shrink: 0.6 });
     addCentered(col, `${e.stages.filter(s => s.st === "done").length}/${e.stages.length}`, { size: 10 });
@@ -404,23 +448,26 @@ function newWidget() {
 
 function makeWidget(data, today) {
   const w = newWidget();
-  // In production: not released and not yet scheduled.
-  const work = data.episodes.filter(e => !e.released && !e.scheduled).sort(bySoonest);
-  // Scheduled to go out: done with production, not yet released.
-  const ready = data.episodes.filter(e => !e.released && e.scheduled).sort(bySoonest);
+  // In production: not out and not yet scheduled.
+  const work = data.episodes.filter(e => !isOut(e, today) && !e.scheduled).sort(bySoonest);
+  // Scheduled to go out: done with production, release date still to come.
+  const ready = data.episodes.filter(e => !isOut(e, today) && e.scheduled).sort(bySoonest);
   const nextOut = ready[0];
+  // Out in the last 48 hours: the most recent one gets celebrated.
+  const party = data.episodes.filter(e => justOut(e, today)).sort(bySoonest).pop();
   if (family === "accessoryInline") {
-    w.addText(work.length ? `${work[0].name} · ${whereAt(work[0]).stage}` : "BeQuest: all caught up");
+    w.addText(party ? partyLine(party)
+      : work.length ? `${work[0].name} · ${whereAt(work[0]).stage}` : "BeQuest: all caught up");
     return w;
   }
   const col = w.addStack();
   col.layoutVertically();
-  if (family === "small") smallLayout(col, data, work, nextOut, today);
-  else if (family === "accessoryRectangular") rectangularLayout(col, work, nextOut, today);
+  if (family === "small") smallLayout(col, data, work, nextOut, party, today);
+  else if (family === "accessoryRectangular") rectangularLayout(col, work, nextOut, party, today);
   else if (family === "accessoryCircular") {
     w.addAccessoryWidgetBackground = true;
-    circularLayout(col, work);
-  } else listLayout(col, data, work, ready, today, family === "medium" ? 3 : 6);
+    circularLayout(col, work, party);
+  } else listLayout(col, data, work, ready, party, today, family === "medium" ? 3 : 6);
   return w;
 }
 

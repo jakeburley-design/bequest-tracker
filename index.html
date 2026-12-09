@@ -81,6 +81,13 @@
   .pill.behind { color: var(--warn); background: var(--warn-wash); }
   .pill.today { color: var(--amber); background: var(--amber-wash); }
 
+  /* Just released: a festive card for the release day and the day after */
+  .ep.party { border-color: var(--accent); background: linear-gradient(135deg, var(--accent-wash), var(--card) 60%); }
+  .pill.party { color: var(--accent-ink); background: var(--card); border: 1px solid var(--accent); }
+  button.pill { font-family: inherit; margin: 0; padding: 3px 10px; cursor: pointer; }
+  button.pill:active { transform: scale(0.96); }
+  .confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+
   /* Stage bars: done = solid, in progress = striped accent, up next = dashed */
   .track.main { margin-top: 12px; }
   .bar { display: flex; gap: 2px; }
@@ -145,6 +152,7 @@
     </p>
     <p>Main bar: Recorded, Pre-Edit, Content edit, Team review, Production pass, Release candidate, Scheduled, Released.</p>
     <p>Vignette bar: Drafted, Recorded, Edited and produced. Copy chips fill in as each piece is done.</p>
+    <p>An episode counts as out once it's marked Released, or once it's Scheduled and its release date arrives. It stays here, with a 🎉, on its release day and the day after.</p>
     <p><a href="widget.html">Add a BeQuest widget to your iPhone</a></p>
   </footer>
 </div>
@@ -166,7 +174,8 @@
   const TIME_ZONE = "America/New_York";
 
   // Two optional URL parameters, for checking the page:
-  //   ?today=2026-12-23   draw the page as if it were that date
+  //   ?today=2026-12-23   draw the page as if it were that date (a celebration
+  //                       seen this way is not remembered as seen)
   //   ?data=<csv link>    read a different CSV
   const params = new URLSearchParams(location.search);
 
@@ -282,14 +291,30 @@
     };
   }
 
-  // Every episode not yet released, plus the latest released one, soonest first.
+  // ---- Released episodes ------------------------------------------------
+  // An episode is out once its Released box is done, or once it's Scheduled
+  // and its release date has come (the box often gets ticked later). It stays
+  // on the tracker, celebrated, for 48 hours from the start of its release day
+  // (Eastern time): the release day and the day after. Then it drops off. An
+  // episode marked Released with no release date drops off straight away.
+  function dayAfter(d) {
+    const t = new Date(Date.UTC(d.y, d.m - 1, d.d + 1));
+    return makeDay(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+  }
+  function markReleases(episodes, today) {
+    for (const e of episodes) {
+      e.out = e.released || (e.scheduled && !!e.rel && today.key >= e.rel.key);
+      e.party = e.out && !!e.rel && today.key <= dayAfter(e.rel).key;
+      // Out by date but the box isn't ticked yet: draw the Released stage as done.
+      if (e.out && !e.released) e.main = e.main.map(s => (s.name === "Released" ? { ...s, st: "done" } : s));
+    }
+  }
+
+  // Every episode not yet out, plus any released in the last 48 hours, soonest first.
   function choose(episodes) {
     const relKey = e => (e.rel ? e.rel.key : null);
     const numKey = e => (isNaN(e.num) ? Infinity : e.num);
-    const upcoming = episodes.filter(e => !e.released);
-    const latest = episodes.filter(e => e.released).sort((a, b) =>
-      ((relKey(b) ?? -1) - (relKey(a) ?? -1)) || (numKey(b) - numKey(a)))[0];
-    const shown = latest ? upcoming.concat(latest) : upcoming;
+    const shown = episodes.filter(e => !e.out || e.party);
     return shown.sort((a, b) =>
       ((relKey(a) ?? Infinity) - (relKey(b) ?? Infinity)) || (numKey(a) - numKey(b)));
   }
@@ -353,8 +378,15 @@
 
     const dates = el("p", { className: "dates" });
     const rel = shown(e.rel, e.relText);
-    if (e.released) {
+    if (e.out) {
       dates.append(el("span", { textContent: rel ? "Released " + rel : "Released" }));
+      if (e.party) {
+        if (motionOK()) {
+          const again = el("button", { type: "button", className: "pill party", title: "Celebrate again" }, "🎉 Out now");
+          again.addEventListener("click", confetti);
+          dates.append(again);
+        } else dates.append(el("span", { className: "pill party", textContent: "🎉 Out now" }));
+      }
     } else {
       dates.append(el("span", { textContent: rel ? "Releases " + rel : "No release date yet" }));
       const due = shown(e.due, e.dueText);
@@ -366,7 +398,7 @@
     e.copy.forEach(c => chips.append(el("li", { className: "chip " + c.st, title: `${c.name}: ${SAID[c.st]}` },
       c.name, el("span", { className: "sr", textContent: ` (${SAID[c.st]})` }))));
 
-    return el("article", { className: "ep" },
+    return el("article", { className: "ep" + (e.party ? " party" : "") },
       el("div", { className: "head" }, h2, dates),
       stageBar(e.main, { label: "Episode stages", who: e.who, named: e.named }),
       el("div", { className: "row vig" },
@@ -375,6 +407,80 @@
       el("div", { className: "row copy" },
         el("span", { className: "lbl", textContent: "Copy" }), chips),
       e.notes ? el("p", { className: "notes", textContent: e.notes }) : null);
+  }
+
+  // ---- Confetti ----------------------------------------------------------
+  // Two bursts from the bottom corners that flutter down. Skipped for anyone
+  // whose device is set to reduce motion.
+  const motionOK = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function confetti() {
+    if (!motionOK()) return;
+    const cv = el("canvas", { className: "confetti", "aria-hidden": "true" });
+    document.body.append(cv);
+    const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+    cv.width = W * dpr; cv.height = H * dpr;
+    const ctx = cv.getContext("2d");
+    ctx.scale(dpr, dpr);
+    const colors = ["#0f8a76", "#39c1a8", "#4a6a8a", "#8eaac8", "#f1a944", "#ff7b6b", "#f6d55c"];
+    const g = 1500, fall = 170 + H / 8, rnd = (a, b) => a + Math.random() * (b - a);
+    const bits = Array.from({ length: W < 600 ? 110 : 170 }, (_, i) => {
+      const left = i % 2 === 0;
+      const ang = (left ? -62 : -118) * Math.PI / 180 + rnd(-0.32, 0.32);
+      const v = Math.sqrt(2 * g * H * rnd(0.55, 1.05));
+      return {
+        x: left ? -10 : W + 10, y: H + 10,
+        vx: Math.cos(ang) * v * rnd(0.5, 0.9), vy: Math.sin(ang) * v,
+        w: rnd(8, 13), h: rnd(5, 8), rot: rnd(0, 6.3), spin: rnd(-9, 9),
+        flip: rnd(0, 6.3), flipRate: rnd(6, 12), sway: rnd(0, 6.3),
+        color: colors[i % colors.length], delay: (i % 4) * 0.04,
+      };
+    });
+    const LIFE = 4.2;
+    let t0 = null, last = null;
+    function frame(now) {
+      if (t0 === null) t0 = last = now;
+      const t = (now - t0) / 1000, dt = Math.min(0.033, (now - last) / 1000);
+      last = now;
+      ctx.clearRect(0, 0, W, H);
+      ctx.globalAlpha = t > LIFE - 0.8 ? Math.max(0, (LIFE - t) / 0.8) : 1;
+      for (const b of bits) {
+        if (t < b.delay) continue;
+        b.vy += g * dt;
+        if (b.vy > fall) b.vy = fall;                    // flutter instead of dropping
+        b.vx *= Math.pow(0.25, dt);
+        b.x += (b.vx + (b.vy >= fall ? Math.sin(t * 3 + b.sway) * 40 : 0)) * dt;
+        b.y += b.vy * dt;
+        b.rot += b.spin * dt;
+        b.flip += b.flipRate * dt;
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(b.rot);
+        ctx.scale(1, Math.cos(b.flip));
+        ctx.fillStyle = b.color;
+        ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
+        ctx.restore();
+      }
+      if (t < LIFE) requestAnimationFrame(frame);
+      else cv.remove();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // Each release is celebrated once per device; the 🎉 button replays it.
+  const SEEN_KEY = "bequest-celebrated";
+  const partyId = e => (e.numText || e.title) + "|" + (e.rel ? e.rel.key : "");
+  function seenList() {
+    try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || []; } catch (err) { return []; }
+  }
+  function celebrateNew(shown, remember) {
+    if (document.visibilityState !== "visible") return;
+    const seen = seenList();
+    const fresh = shown.filter(e => e.party && !seen.includes(partyId(e)));
+    if (!fresh.length) return;
+    setTimeout(confetti, 250);
+    if (remember) {
+      try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen.concat(fresh.map(partyId)).slice(-40))); } catch (err) {}
+    }
   }
 
   // ---- Load ------------------------------------------------------------
@@ -420,6 +526,7 @@
     const today = forced || todayIn(TIME_ZONE);
     try {
       const { episodes, missing } = readEpisodes(parseCSV(await fetchCSV(params.get("data") || SHEET_CSV_URL)));
+      markReleases(episodes, today);
       const shown = choose(episodes);
       list.textContent = "";
       list.append(...(shown.length
@@ -433,6 +540,7 @@
       note.textContent = missing.length
         ? "Not found in the sheet, so shown as not started: " + missing.join(", ") + "."
         : "";
+      celebrateNew(shown, !forced);
     } catch (err) {
       if (loadedAt) {
         // Keep the cards already on screen; the time above says how old they are.
