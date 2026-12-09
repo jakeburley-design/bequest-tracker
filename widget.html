@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3f4f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
+<title>BeQuest widget for iPhone</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='10' width='9' height='12' rx='2' fill='%234a6a8a'/%3E%3Crect x='11.5' y='10' width='9' height='12' rx='2' fill='%230f8a76'/%3E%3Crect x='22' y='10' width='9' height='12' rx='2' fill='%23c8cac3'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root {
+    --bg: #f3f4f1;
+    --card: #ffffff;
+    --ink: #1c2026;
+    --muted: #5b636d;
+    --line: #e0e1dc;
+    --accent: #0f8a76;
+    --on-accent: #ffffff;
+    --accent-ink: #0b6e5f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121417;
+      --card: #1b1f24;
+      --ink: #e8e6e2;
+      --muted: #9ba4ae;
+      --line: #2b3037;
+      --accent: #39c1a8;
+      --on-accent: #0f151c;
+      --accent-ink: #66d8c1;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  .page { max-width: 640px; margin: 0 auto; padding: 20px 16px 40px; }
+  a { color: var(--accent-ink); text-underline-offset: 2px; }
+  .back { margin: 0 0 14px; font-size: 14px; }
+  h1 { margin: 0; font-size: 24px; line-height: 1.15; letter-spacing: -0.01em; }
+  .lede { margin: 6px 0 0; color: var(--muted); }
+  ol { list-style: none; counter-reset: step; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; }
+  li { counter-increment: step; position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 12px 48px; }
+  li::before {
+    content: counter(step);
+    position: absolute; left: 14px; top: 13px;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--accent); color: var(--on-accent);
+    font-size: 13px; font-weight: 600; line-height: 22px; text-align: center;
+  }
+  .copy { display: block; margin-top: 10px; font: inherit; font-weight: 600; color: var(--on-accent); background: var(--accent); border: 0; border-radius: 10px; padding: 10px 18px; cursor: pointer; }
+  .copy:disabled { opacity: 0.5; cursor: default; }
+  .status { margin: 8px 0 0; font-size: 13.5px; color: var(--muted); }
+  .status:empty { display: none; }
+  .notes { margin-top: 18px; font-size: 13.5px; color: var(--muted); }
+  .notes p { margin: 0 0 8px; }
+  details { margin-top: 14px; font-size: 14px; }
+  summary { cursor: pointer; color: var(--accent-ink); }
+  textarea { display: block; width: 100%; height: 260px; margin-top: 8px; padding: 10px; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="back"><a href="./">← BeQuest production</a></p>
+  <h1>BeQuest widget for iPhone</h1>
+  <p class="lede">Shows the episodes still in production, with each one's stage bar, who has it and when it's due. It reads the same sheet as the tracker and never changes it. Tap the widget to open the tracker.</p>
+  <ol>
+    <li><strong>Get Scriptable</strong>, a free app that runs small scripts as widgets: <a href="https://apps.apple.com/app/scriptable/id1405459188">Scriptable on the App Store</a>.</li>
+    <li><strong>Copy the widget script.</strong>
+      <button type="button" class="copy" id="copy" disabled>Copy script</button>
+      <p class="status" id="status" role="status">Loading the script…</p>
+    </li>
+    <li><strong>Add it to Scriptable.</strong> Open Scriptable, tap <b>+</b> and paste. Tap the title at the top, name it <b>BeQuest</b>, then tap <b>Done</b>.</li>
+    <li><strong>Add a widget.</strong> Touch and hold an empty spot on your Home Screen, tap <b>Edit</b>, then <b>Add Widget</b>. Choose <b>Scriptable</b>, pick a size and tap <b>Add Widget</b>.</li>
+    <li><strong>Point it at the script.</strong> Touch and hold the new widget, tap <b>Edit Widget</b>, and set <b>Script</b> to <b>BeQuest</b>.</li>
+  </ol>
+  <div class="notes">
+    <p>The small size shows the next episode due. Medium shows the next three, and large shows up to six.</p>
+    <p>It works on the Lock Screen too: touch and hold the Lock Screen, tap <b>Customize</b>, add a Scriptable widget under the clock, then tap it and set <b>Script</b> to <b>BeQuest</b>.</p>
+    <p>iOS decides when widgets refresh, usually every 15 minutes or more, so the widget can lag the sheet a little. The time in its corner is when it last read the sheet. If that time turns amber, the widget couldn't reach the sheet and is showing the last copy it read.</p>
+  </div>
+  <details>
+    <summary>Show the script</summary>
+    <textarea id="code" readonly spellcheck="false" aria-label="Widget script"></textarea>
+  </details>
+</div>
+<script>
+(async () => {
+  "use strict";
+  const button = document.getElementById("copy");
+  const status = document.getElementById("status");
+  const box = document.getElementById("code");
+  let code = "";
+  try {
+    const res = await fetch("bequest-widget.js", { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    code = await res.text();
+  } catch (err) {
+    status.textContent = "Couldn't load the script. Check the connection, then reload this page.";
+    return;
+  }
+  box.value = code;
+  button.disabled = false;
+  status.textContent = "";
+
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+    } catch (err) {
+      // Where the clipboard API isn't allowed, copy from the text box instead.
+      box.closest("details").open = true;
+      box.focus();
+      box.setSelectionRange(0, code.length);
+      let copied = false;
+      try { copied = document.execCommand("copy"); } catch (e) { copied = false; }
+      if (!copied) {
+        status.textContent = "Couldn't copy it automatically. The script is selected below, so copy it from there.";
+        return;
+      }
+    }
+    status.textContent = "Copied. Now open Scriptable.";
+  });
+})();
+</script>
+</body>
+</html>
