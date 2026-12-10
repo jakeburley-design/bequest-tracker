@@ -160,7 +160,7 @@
       <span><i class="sw progress"></i>In progress</span>
       <span><i class="sw next"></i>Up next</span>
     </p>
-    <p>Main bar: Recorded, Pre-Edit, Content edit, Team review, Production pass, Release candidate, Scheduled, Released.</p>
+    <p>Main bar: Recorded, Pre-Edit, Content edit, Production pass, Release candidate, Scheduled, Released.</p>
     <p>Vignette bar: Drafted, Recorded, Edited and produced. Copy chips fill in as each piece is done.</p>
     <p>A colored edge marks episodes that need attention: red if behind, amber if due today, blue if due in the next six days.</p>
     <p>An episode counts as out once it's marked Released, or once it's Scheduled and its release date arrives. It stays here, with a 🎉, on its release day and the day after.</p>
@@ -191,7 +191,7 @@
   const params = new URLSearchParams(location.search);
 
   // ---- Columns, read by header name (case and spacing don't matter) ----
-  const STAGES = ["Recorded", "Pre-Edit", "Content edit", "Team review",
+  const STAGES = ["Recorded", "Pre-Edit", "Content edit",
     "Production pass", "Release candidate", "Scheduled", "Released"]
     .map(name => ({ col: name, name }));
   const VIGNETTE = [

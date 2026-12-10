@@ -19,7 +19,7 @@ const TRACKER_URL = "https://jakeburley-design.github.io/bequest-tracker/";
 const TIME_ZONE = "America/New_York";
 
 // ---- Reading the sheet: the same rules as the tracker page -------------------
-const STAGES = ["Recorded", "Pre-Edit", "Content edit", "Team review",
+const STAGES = ["Recorded", "Pre-Edit", "Content edit",
   "Production pass", "Release candidate", "Scheduled", "Released"];
 const VIGNETTE = ["Vignette: drafted", "Vignette: recorded", "Vignette: edited and produced"];
 
@@ -228,7 +228,7 @@ function addCentered(stack, str, opts) {
   row.addSpacer();
 }
 
-// One picture: the eight stages as full-height segments (done, in progress,
+// One picture: the seven stages as full-height segments (done, in progress,
 // the one up next outlined, not started), then, after a gap, the three
 // vignette steps as shorter segments drawn the same way.
 function segmentsAt(list) {
